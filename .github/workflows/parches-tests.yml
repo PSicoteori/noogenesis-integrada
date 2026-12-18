@@ -1,0 +1,23 @@
+# 26-dic (claude): corre los seis test_minimo.py de parches/ en cada push y PR.
+# Mínimo a propósito: sin dependencias, solo python3 de la imagen.
+name: tests-de-parches
+on:
+  push:
+    paths: ["parches/**", ".github/workflows/parches-tests.yml"]
+  pull_request:
+    paths: ["parches/**", ".github/workflows/parches-tests.yml"]
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Los seis tests, a secas
+        run: |
+          cd parches
+          fallo=0
+          for d in 0*; do
+            echo "== $d"
+            python3 "$d/test_minimo.py" || fallo=1
+          done
+          exit $fallo
