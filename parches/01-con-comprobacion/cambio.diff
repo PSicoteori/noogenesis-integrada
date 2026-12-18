@@ -1,0 +1,49 @@
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3305,9 +3305,19 @@
+         partes, hechos_ops, vuelta = [], set(), []
+         import is_voz_acciones as VA_
+ 
++        def con_comprobacion(op, r1, tz):
++            """26-dic (claude): las seis líneas de comprobar() estaban copiadas en los dos bucles de
++            _por_ruta (pasos y vueltas); una sola copia, para que la próxima corrección no se haga
++            en una y no en la otra. Refactor sin cambio de comportamiento: la batería no debe
++            moverse."""
++            ck = comprobar(op, r1)
++            if ck is not None:
++                tz.paso(("comprobé ✓ " if ck[0] else "comprobé ✗ ") + ck[1])
++                r1 += ("\n\n✓ Comprobado: " if ck[0] else "\n\n✗ No quedó hecho: ") + ck[1] + "."
++            return ck, r1
++
+         for el in pasos:
+             c, _ = RU.corregir(dict(el), dicho, VA_.nombrados(el.get("nodo") or "") or VA_.nombrados(dicho), estado.ultimo_nodo)
+             if clave_paso(c) in hechos_ops:
+                 continue
+@@ -3325,11 +3335,7 @@
+             if r1 is None:
+                 r1 = responder(historial, dicho, modelo, todos, C)
+                 if nota_leido[0]:
+                     r1, nota_leido[0] = r1 + "\n" + nota_leido[0], None
+-            ck = comprobar(c["op"], r1)
+-            if ck is not None:
+-                tz.paso(("comprobé ✓ " if ck[0] else "comprobé ✗ ") + ck[1])
+-                r1 += ("\n\n✓ Comprobado: " if ck[0] else "\n\n✗ No quedó hecho: ") + ck[1] + "."
++            ck, r1 = con_comprobacion(c["op"], r1, tz)
+             vuelta.append((c["op"], ck[0] if ck else None, r1))
+             partes.append(r1)
+ 
+@@ -3360,11 +3366,7 @@
+             el = dict(el, nodo=c.get("nodo"))
+             if clave_paso(c) in hechos_ops or c["op"] in RU.NO_EN_BUCLE:
+                 tz.paso(f"el modelo propuso repetir «{c['op']}»: me detengo")
+                 break
+             tz.paso(f"decidí: otro paso, {c['op']} ({d.get('porque', '')})")
+             hechos_ops.add(clave_paso(c))
+             r1 = uno(el, tz, dicho) or ""
+-            ck = comprobar(c["op"], r1)
+-            if ck is not None:
+-                tz.paso(("comprobé ✓ " if ck[0] else "comprobé ✗ ") + ck[1])
+-                r1 += ("\n\n✓ Comprobado: " if ck[0] else "\n\n✗ No quedó hecho: ") + ck[1] + "."
++            ck, r1 = con_comprobacion(c["op"], r1, tz)
+             vuelta = [(c["op"], ck[0] if ck else None, r1)]
+             partes.append(f"(Paso {vueltas + 1}, decidido al ver el resultado anterior: {d.get('porque', '')})\n" + r1)
