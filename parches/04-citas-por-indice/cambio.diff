@@ -1,0 +1,44 @@
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3680,19 +3680,24 @@
+     accion = bool(PIDE_ACCION_CONCRETA.search(pregunta or ""))
+     if not r or not (accion or pregunta_de_saber_general(pregunta)):
+         return r, 0
+     try:
+         import is_conversar as C
+         import is_pasajes_voz as PV
+     except Exception:
+         return r, 0
+-    out, quitadas = r, 0
+-    for f in re.split(r"(?<=[.!?])\s+", r.strip()):
++    # 26-dic (claude): out.replace(f, "", 1) borra la PRIMERA copia del texto, no la frase
++    # evaluada; si esa frase está contenida dentro de una frase buena anterior, la mangeba y
++    # dejaba la impertinente. Ahora se marcan índices y se reconstruye, como hace
++    # sin_conteo_afirmado.
++    frs = re.split(r"(?<=[.!?])\s+", r.strip())
++    quedan, quitadas = [True] * len(frs), 0
++    for i, f in enumerate(frs):
+         try:
+             gs = C.citas_en(f)
+             ps = [(PV.pertinencia(pregunta, t) if (t := C.texto_citable(g["doc"], n)) else (0.0 if accion else None))
+                   for g in gs for n, _m in g["numeros"]]
+             ps = [p for p in ps if p is not None]
+         except Exception:
+             continue
+         if ps and max(ps) < PV.UMBRAL_PERTINENCIA:
+-            out, quitadas = out.replace(f, "", 1), quitadas + 1
++            quedan[i], quitadas = False, quitadas + 1
+     if accion and quitadas:
+-        for f in re.split(r"(?<=[.!?])\s+", out.strip()):
+-            if TOMOS_SIN_CITA.search(f) and not C.citas_en(f):
+-                out, quitadas = out.replace(f, "", 1), quitadas + 1
+-    out = re.sub(r"[ \t]{2,}", " ", out).strip()
++        for i, f in enumerate(frs):
++            if quedan[i] and TOMOS_SIN_CITA.search(f) and not C.citas_en(f):
++                quedan[i], quitadas = False, quitadas + 1
++    if not quitadas:
++        return r, 0
++    out = re.sub(r"[ \t]{2,}", " ", " ".join(f for f, q in zip(frs, quedan) if q)).strip()
+     if not quitadas or not re.search(r"\w{3,}", re.sub(r"\([^)]*\)", "", out)):
+         return r, 0
+     return out[:1].upper() + out[1:], quitadas
