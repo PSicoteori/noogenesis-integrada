@@ -1,0 +1,36 @@
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3840,6 +3840,16 @@
+ def sin_conteo_afirmado(r):
+     """(respuesta, n): sin las frases que dicen haber contado (CONTE_SIN_PIEZA); si no queda nada, igual. Pura."""
+     frs = re.split(r"(?<=[.!?])\s+", (r or "").strip())
+     quedan = [f for f in frs if not CONTE_SIN_PIEZA.search(f)]
+     if len(quedan) == len(frs) or not quedan:
+         return r, 0
+     return " ".join(quedan), len(frs) - len(quedan)
++
++FALLOS_SILENCIOSOS = TX / "fallos_silenciosos.jsonl"
++
++def _fallo_silente(donde, e):
++    """26-dic (claude): sustituye al `pass` desnudo. El fallo sigue sin tumbar nada, pero
++    queda a la vista (texto/fallos_silenciosos.jsonl) para la siguiente revisión. Empieza por
++    eco_y_publica, que protege la publicación en vivo; el resto de los silencios puede ir
++    migrando poco a poco."""
++    try:
++        _anotar(FALLOS_SILENCIOSOS, {"donde": donde, "error": f"{type(e).__name__}: {e}",
++                                     "cuando": datetime.now().isoformat(timespec="seconds")})
++    except Exception:
++        pass
+ 
+ HOLA_SUELTO = re.compile(r"(?i)^\s*¡?\s*hola\b,?\s*(?:de nuevo,?\s*|otra vez,?\s*)?(?:usuario)?\s*[.!]+\s+(?=\S)")
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3210,7 +3220,7 @@
+             m = re.search(r"(?:eligió|voy a:) (\w+)|son \d+ cosas: ([\w, ]+)", s)
+             if m:
+                 d["plan"] = [x.strip() for x in (m.group(2) or m.group(1)).split(",")]
+             publicar(turno=d)
+-        except Exception:
++        except Exception as e:
++            _fallo_silente("eco_y_publica", e)
+-            pass
