@@ -1,0 +1,52 @@
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3900,21 +3900,27 @@
+ def conversar_con_claude(textos, C, modelo):
+     """26-nov (Usuario: «necesitamos que IS dialogue directamente contigo para que veas cómo está procesando»)."""
+     global CONVERSACIONES
+-    os.environ["IS_NO_PUBLICAR"] = "1"
+-    CONVERSACIONES = TX / "conversaciones_claude"
+-    cola, salida = list(textos) + ["/salir"], []
+-
+-    def leer(p):
+-        if p.strip().startswith("Usuario>"):
+-            return cola.pop(0)
+-        return "no"
+-
+-    def escribir(s):
+-        salida.append(s)
+-        print(s, flush=True)
+-    consola(modelo, leer=leer, escribir=escribir, C=C, ver_proceso=True)
+-    respuestas = [s[len("\nIS> "):] for s in salida if s.startswith("\nIS> ")]
+-    for q, r in zip(textos, respuestas):
+-        _anotar(DIALOGO_CLAUDE, {"claude": q, "is": r[:1200]})
+-    return 0
++    # 26-dic (claude): la global y el env quedaban tocados para siempre; si tras un --una el
++    # mismo proceso volvía a abrir una consola, escribía en conversaciones_claude y dejaba de
++    # publicar en silencio. Todo lo que se toca al entrar se restaura al salir, también si la
++    # consola se cae.
++    vieja, sin_publicar = CONVERSACIONES, os.environ.get("IS_NO_PUBLICAR")
++    os.environ["IS_NO_PUBLICAR"] = "1"
++    CONVERSACIONES = TX / "conversaciones_claude"
++    try:
++        cola, salida = list(textos) + ["/salir"], []
++
++        def leer(p):
++            if p.strip().startswith("Usuario>"):
++                return cola.pop(0)
++            return "no"
++
++        def escribir(s):
++            salida.append(s)
++            print(s, flush=True)
++        consola(modelo, leer=leer, escribir=escribir, C=C, ver_proceso=True)
++        respuestas = [s[len("\nIS> "):] for s in salida if s.startswith("\nIS> ")]
++        for q, r in zip(textos, respuestas):
++            _anotar(DIALOGO_CLAUDE, {"claude": q, "is": r[:1200]})
++    finally:
++        CONVERSACIONES = vieja
++        if sin_publicar is None:
++            os.environ.pop("IS_NO_PUBLICAR", None)
++        else:
++            os.environ["IS_NO_PUBLICAR"] = sin_publicar
++    return 0
