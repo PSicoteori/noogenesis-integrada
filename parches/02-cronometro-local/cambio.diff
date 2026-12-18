@@ -1,0 +1,25 @@
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3160,8 +3160,9 @@
+     def por_ruta(dicho):
+         import time as _t
+-        publicar(turno={"dicho": dicho[:160], "inicio": _t.time(), "pasos": [], "plan": [], "vuelta": 1,
+-                        "max_vueltas": MAX_VUELTAS}, esperando=None)
++        t0 = _t.time()
++        publicar(turno={"dicho": dicho[:160], "inicio": t0, "pasos": [], "plan": [], "vuelta": 1,
++                        "max_vueltas": MAX_VUELTAS}, esperando=None)
+         with Trabajando(vivo) as g:
+             giro[0] = g
+             try:
+@@ -3175,13 +3176,8 @@
+                 ok = sum("comprobé ✓" in x for x in (tz_.pasos if tz_ else []))
+                 mal = sum("comprobé ✗" in x for x in (tz_.pasos if tz_ else []))
+-                try:
+-                    ini = json.loads(ESTADO_VIVO.read_text(encoding="utf-8")).get("turno", {}).get("inicio", _t.time())
+-                except Exception:
+-                    ini = _t.time()
++                # 26-dic (claude): el inicio ya lo conocemos (t0, capturado al entrar). Releer
++                # ESTADO_VIVO medía el turno de otro si la voz publicó entretanto.
+-                ult = {"dicho": dicho[:160], "s": round(_t.time() - ini, 1), "ok": ok, "mal": mal,
++                ult = {"dicho": dicho[:160], "s": round(_t.time() - t0, 1), "ok": ok, "mal": mal,
+                        "pasos": len(tz_.pasos) if tz_ else 0, "fin": _t.time()}
