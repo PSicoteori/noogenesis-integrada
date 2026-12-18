@@ -1,0 +1,70 @@
+--- a/is_escribir.py
++++ b/is_escribir.py
+@@ -3107,6 +3107,25 @@
+ # is_escribir.py — bucle principal: consola() y main() (desde la línea 3107 del extracto que empieza en def responder).
+ # Sin comentarios; nombres reemplazados por «Usuario». Lo anterior (responder, despachar y auxiliares) NO va aquí por tamaño.
++
++ESTADO_VIVO_CANDADO = "/tmp/is_estado_vivo.lock"
++
++def mutar_estado_vivo(mutador):
++    """26-dic (claude, este paquete): toda lectura-modificación-escritura de ESTADO_VIVO pasa por
++    aquí. flock entre procesos + os.replace (nadie lee un archivo a medias).
++    NOTA DE DUEÑO: esto arregla la parte de este módulo; para que el arreglo sea completo,
++    publicar() (otro dueño, cuerpo no incluido en el extracto) debe escribir por aquí también,
++    o dejar de reescribir ESTADO_VIVO entero tras nuestra mutación."""
++    import fcntl
++    with open(ESTADO_VIVO_CANDADO, "w") as c:
++        fcntl.flock(c, fcntl.LOCK_EX)
++        try:
++            d = json.loads(ESTADO_VIVO.read_text(encoding="utf-8"))
++        except Exception as e:
++            _fallo_silente("mutar_estado_vivo", e)
++            d = {}
++        mutador(d)
++        tmp = ESTADO_VIVO.with_suffix(".tmp")
++        tmp.write_text(json.dumps(d, ensure_ascii=False), encoding="utf-8")
++        os.replace(tmp, ESTADO_VIVO)
++
+ def consola(modelo, leer=input, escribir=print, C=None, ahora=None, ruta=None, llm=None, ver_proceso=None,
+             audiencia=None, pegado=None, mostrar_origen=None):
+@@ -3200,17 +3219,18 @@
+     def eco_y_publica(s):
+         aviso(s)
+-        try:
+-            d = json.loads(ESTADO_VIVO.read_text(encoding="utf-8")).get("turno") or {}
+-            d.setdefault("pasos", []).append(s.strip(" ·")[:160])
++        # 26-dic (claude): leer-mutar-escribir sin candado; la voz podía pisar el turno entretanto.
++        def _anotar_paso(d):
++            t = d.setdefault("turno", {})
++            t.setdefault("pasos", []).append(s.strip(" ·")[:160])
+             m = re.search(r"vuelta (\d+)", s)
+             if m:
+-                d["vuelta"] = int(m.group(1))
++                t["vuelta"] = int(m.group(1))
+             m = re.search(r"(?:eligió|voy a:) (\w+)|son \d+ cosas: ([\w, ]+)", s)
+             if m:
+-                d["plan"] = [x.strip() for x in (m.group(2) or m.group(1)).split(",")]
++                t["plan"] = [x.strip() for x in (m.group(2) or m.group(1)).split(",")]
++                t.setdefault("plan", [])
+-            publicar(turno=d)
+-        except Exception as e:
+-            _fallo_silente("eco_y_publica", e)
++        try:
++            mutar_estado_vivo(_anotar_paso)
++            d = json.loads(ESTADO_VIVO.read_text(encoding="utf-8")).get("turno") or {}
++            publicar(turno=d)
++        except Exception as e:
++            _fallo_silente("eco_y_publica", e)
+@@ -3183,9 +3203,9 @@
+                 ult = {"dicho": dicho[:160], "s": round(_t.time() - t0, 1), "ok": ok, "mal": mal,
+                        "pasos": len(tz_.pasos) if tz_ else 0, "fin": _t.time()}
+-                try:
+-                    hist = json.loads(ESTADO_VIVO.read_text(encoding="utf-8")).get("historial") or []
+-                except Exception:
+-                    hist = []
++                # 26-dic (claude): el historial se lee y se alarga bajo el mismo candado.
++                def _cerrar_turno(d):
++                    hist = d.get("historial") or []
++                    d["ultimo"], d["historial"] = ult, (hist + [ult])[-20:]
++                mutar_estado_vivo(_cerrar_turno)
+                 publicar(turno=None, esperando=None, ultimo=ult, historial=(hist + [ult])[-20:])
